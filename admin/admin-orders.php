@@ -1,3 +1,3 @@
 <?php
-header('Location: admin/orders.php');
+header('Location: overview.php');
 exit;

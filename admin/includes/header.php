@@ -17,8 +17,13 @@ $adminPageSubtitle = $adminPageSubtitle ?? 'Bakery website administration.';
         <span class="brand-mark">S</span>
         <span>Sweet Cake<small>ADMIN PANEL</small></span>
     </a>
+    <button class="admin-menu-toggle" type="button" aria-label="Open admin menu" aria-expanded="false" aria-controls="adminMenu">
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
     <div class="sidebar-label">WORKSPACE</div>
-    <nav class="admin-menu" aria-label="Admin navigation">
+    <nav class="admin-menu" id="adminMenu" aria-label="Admin navigation">
         <a class="<?= $activePage === 'dashboard' ? 'active' : '' ?>" href="dashboard.php">
             <span>▦</span> Dashboard
         </a>
@@ -34,6 +39,14 @@ $adminPageSubtitle = $adminPageSubtitle ?? 'Bakery website administration.';
         <a href="logout.php">⇥ <span>Sign out</span></a>
     </div>
 </aside>
+<script>
+document.querySelector('.admin-menu-toggle').addEventListener('click', function () {
+    const isExpanded = this.getAttribute('aria-expanded') === 'true';
+    this.setAttribute('aria-expanded', String(!isExpanded));
+    this.setAttribute('aria-label', isExpanded ? 'Open admin menu' : 'Close admin menu');
+    this.closest('.admin-sidebar').classList.toggle('is-open', !isExpanded);
+});
+</script>
 <div class="admin-main">
     <header class="admin-topbar">
         <div>

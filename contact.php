@@ -43,11 +43,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <main class="section">
         <div class="container form-layout">
             <form class="form-card" method="post">
-                <h2>Send us a message</h2>
-                <p>Have a question? We would love to hear from you.</p>
+                <h2>Share a suggestion</h2>
+                <p>Tell us how we can improve your bakery experience.</p>
 
                 <?php if ($success): ?>
-                    <div class="notice">Your message was sent successfully. Thank you!</div>
+                    <div class="notice">Your suggestion was sent successfully. Thank you!</div>
                 <?php elseif ($message): ?>
                     <div class="notice error">
                         <?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?>
@@ -72,19 +72,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         required
                         value="<?= htmlspecialchars($_POST['email'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
                     >
+                    
                 </div>
                 <div class="field">
-                    <label for="message">Message</label>
+                    <label for="message">Suggestion</label>
                     <textarea id="message" name="message" required><?= htmlspecialchars($_POST['message'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
                 </div>
-                <button class="button">Send Message</button>
+                <button class="button">Send Suggestion</button>
             </form>
 
             <aside class="info-card">
                 <h2>Visit our bakery</h2>
                 <p>☎ +91 98765 43210</p>
                 <p>✉ info@cakebakery.com</p>
-                <p>⌖ #890 Bakery Street, Mumbai, India</p>
+                <p>⌖ #890 Bakery Street, Mumbai, India </p>
             </aside>
         </div>
     </main>

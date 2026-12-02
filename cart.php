@@ -9,6 +9,7 @@ session_start();
     <title>Your Cart | Sweet Cake Bakery</title>
     <link rel="stylesheet" href="assets/css/simple.css">
 </head>
+
 <body>
     <?php include __DIR__ . '/includes/site-nav.php'; ?>
 

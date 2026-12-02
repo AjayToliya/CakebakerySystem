@@ -24,8 +24,13 @@ $adminPageSubtitle = $adminPageSubtitle ?? 'Here is what is happening at your ba
         <span class="brand-mark">S</span>
         <span>Sweet Cake<small>ADMIN PANEL</small></span>
     </a>
+    <button class="admin-menu-toggle" type="button" aria-label="Open admin menu" aria-expanded="false" aria-controls="adminMenu">
+        <span></span>
+        <span></span>
+        <span></span>
+    </button>
     <div class="sidebar-label">WORKSPACE</div>
-    <nav class="admin-menu" aria-label="Admin navigation">
+    <nav class="admin-menu" id="adminMenu" aria-label="Admin navigation">
         <a class="<?= $activePage === 'dashboard' ? 'active' : '' ?>" href="overview.php">
             <span>▦</span> Dashboard
         </a>
@@ -33,13 +38,19 @@ $adminPageSubtitle = $adminPageSubtitle ?? 'Here is what is happening at your ba
             <span>♙</span> Users
         </a>
         <a class="<?= $activePage === 'messages' ? 'active' : '' ?>" href="messages.php">
-            <span>✉</span> Messages
+            <span>✉</span> Suggestions
+        </a>
+        <a class="<?= $activePage === 'orders' ? 'active' : '' ?>" href="orders.php">
+            <span>▤</span> Order status
+        </a>
+        <a class="<?= $activePage === 'reviews' ? 'active' : '' ?>" href="reviews.php">
+            <span>★</span> Reviews
         </a>
         <a class="<?= $activePage === 'products' ? 'active' : '' ?>" href="products.php">
             <span>♧</span> Products
         </a>
-        <a class="<?= $activePage === 'orders' ? 'active' : '' ?>" href="orders.php">
-            <span>▤</span> Orders <small>SOON</small>
+        <a class="<?= $activePage === 'profile' ? 'active' : '' ?>" href="profile.php">
+            <span>♙</span> Profile
         </a>
     </nav>
     <div class="sidebar-bottom">
@@ -47,10 +58,18 @@ $adminPageSubtitle = $adminPageSubtitle ?? 'Here is what is happening at your ba
         <a href="sign-out.php">⇥ <span>Sign out</span></a>
     </div>
 </aside>
+<script>
+document.querySelector('.admin-menu-toggle').addEventListener('click', function () {
+    const isExpanded = this.getAttribute('aria-expanded') === 'true';
+    this.setAttribute('aria-expanded', String(!isExpanded));
+    this.setAttribute('aria-label', isExpanded ? 'Open admin menu' : 'Close admin menu');
+    this.closest('.admin-sidebar').classList.toggle('is-open', !isExpanded);
+});
+</script>
 <div class="admin-main">
     <header class="admin-topbar">
         <div><span class="topbar-kicker">SWEET CAKE BAKERY</span><strong>Management</strong></div>
-        <div class="admin-account"><span class="account-avatar">A</span><span>Administrator</span></div>
+        <div class="admin-account"><span class="account-avatar"><?= htmlspecialchars(strtoupper(substr($_SESSION['admin_username'] ?? 'A', 0, 1)), ENT_QUOTES, 'UTF-8') ?></span><span><?= htmlspecialchars($_SESSION['admin_username'] ?? 'Administrator', ENT_QUOTES, 'UTF-8') ?></span></div>
     </header>
     <main class="admin-content">
         <div class="page-heading">

@@ -24,7 +24,7 @@ $h = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')
     </article>
     <article class="stat-card">
         <span class="stat-icon">✉</span>
-        <div class="stat-label">Contact messages</div>
+        <div class="stat-label">Suggestions</div>
         <div class="stat-value"><?= $messageCount ?></div>
     </article>
     <article class="stat-card">
@@ -72,10 +72,10 @@ $h = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')
 <section class="admin-card">
     <div class="card-heading">
         <div>
-            <h2>Recent messages</h2>
-            <p>Latest enquiries sent through Contact Us</p>
+            <h2>Recent suggestions</h2>
+            <p>Latest feedback sent through Contact Us</p>
         </div>
-        <a class="text-link" href="messages.php">View all messages →</a>
+        <a class="text-link" href="messages.php">View all suggestions →</a>
     </div>
     <div class="table-wrap">
         <table>

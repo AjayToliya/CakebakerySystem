@@ -11,7 +11,7 @@ $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
-    $stmt = $con->prepare('SELECT id, password_hash FROM admins WHERE username = ? LIMIT 1');
+    $stmt = $con->prepare('SELECT id, username, password_hash FROM admins WHERE username = ? LIMIT 1');
     $stmt->bind_param('s', $username);
     $stmt->execute();
     $admin = $stmt->get_result()->fetch_assoc();
@@ -19,6 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($admin && password_verify($password, $admin['password_hash'])) {
         session_regenerate_id(true);
         $_SESSION['admin_id'] = $admin['id'];
+        $_SESSION['admin_username'] = $admin['username'];
         header('Location: overview.php');
         exit;
     }
@@ -39,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <a class="login-brand" href="../home.php">
             <span class="brand-mark">S</span>
             Sweet Cake
-            <span style="font: 12px Arial; color: #827a76">ADMIN</span>
+            <span style="font: 12px var(--admin-font); color: #827a76">ADMIN</span>
         </a>
 
         <form class="login-card" method="post">

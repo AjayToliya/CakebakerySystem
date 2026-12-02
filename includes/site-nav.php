@@ -7,7 +7,12 @@ $isSignedIn = !empty($_SESSION['user_id']);
 <header class="header">
     <nav class="container nav">
         <a class="brand" href="home.php">Sweet<span> Cake</span></a>
-        <div class="links">
+        <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="siteLinks">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+        <div class="links" id="siteLinks">
             <a href="home.php">Home</a>
             <a href="menu.php">Menu</a>
             <a href="contact.php">Contact</a>
@@ -32,3 +37,11 @@ $isSignedIn = !empty($_SESSION['user_id']);
         </div>
     </nav>
 </header>
+<script>
+document.querySelector('.menu-toggle').addEventListener('click', function () {
+    const isExpanded = this.getAttribute('aria-expanded') === 'true';
+    this.setAttribute('aria-expanded', String(!isExpanded));
+    this.setAttribute('aria-label', isExpanded ? 'Open navigation menu' : 'Close navigation menu');
+    document.getElementById('siteLinks').classList.toggle('is-open', !isExpanded);
+});
+</script>
