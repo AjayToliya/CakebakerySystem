@@ -2,9 +2,48 @@
 session_start();
 require __DIR__ . '/includes/dbconnection.php';
 
-$products = $con->query(
-    'SELECT name, description, price, image_path FROM products WHERE is_available = 1 ORDER BY id DESC'
-);
+$search = trim($_GET['q'] ?? '');
+$category = trim($_GET['category'] ?? 'all');
+$sort = $_GET['sort'] ?? 'newest';
+$categories = ['Cakes', 'Cupcakes', 'Pastries', 'Custom'];
+if (!in_array($category, $categories, true)) {
+    $category = 'all';
+}
+$orderBy = match ($sort) {
+    'price_asc' => 'p.price ASC',
+    'price_desc' => 'p.price DESC',
+    'name' => 'p.name ASC',
+    default => 'p.id DESC',
+};
+$sort = array_key_exists($sort, ['price_asc' => 1, 'price_desc' => 1, 'name' => 1]) ? $sort : 'newest';
+
+$sql = 'SELECT p.id, p.name, p.description, p.price, p.image_path, p.category, p.needs_photo,
+            ROUND(AVG(r.rating), 1) AS avg_rating, COUNT(r.id) AS review_count
+        FROM products p
+        LEFT JOIN reviews r ON r.product_id = p.id AND r.status = \'Published\'
+        WHERE p.is_available = 1';
+$types = '';
+$params = [];
+if ($search !== '') {
+    $sql .= ' AND (p.name LIKE ? OR p.description LIKE ?)';
+    $types .= 'ss';
+    $like = '%' . $search . '%';
+    $params[] = $like;
+    $params[] = $like;
+}
+if ($category !== 'all') {
+    $sql .= ' AND p.category = ?';
+    $types .= 's';
+    $params[] = $category;
+}
+$sql .= ' GROUP BY p.id, p.name, p.description, p.price, p.image_path, p.category, p.needs_photo ORDER BY ' . $orderBy;
+
+$statement = $con->prepare($sql);
+if ($types !== '') {
+    $statement->bind_param($types, ...$params);
+}
+$statement->execute();
+$products = $statement->get_result();
 ?>
 <!doctype html>
 <html lang="en">
@@ -15,7 +54,6 @@ $products = $con->query(
     <link rel="stylesheet" href="assets/css/simple.css">
 </head>
 <body>
-   
     <?php include __DIR__ . '/includes/site-nav.php'; ?>
 
     <main>
@@ -30,61 +68,75 @@ $products = $con->query(
                     <h2>Choose a favourite</h2>
                     <p>Made with care and baked fresh every day.</p>
                 </div>
+                <form class="menu-tools" method="get">
+                    <label>
+                        Search
+                        <input type="search" name="q" value="<?= bakery_h($search) ?>" placeholder="Search cakes">
+                    </label>
+                    <label>
+                        Category
+                        <select name="category">
+                            <option value="all">All categories</option>
+                            <?php foreach ($categories as $option): ?>
+                                <option value="<?= bakery_h($option) ?>" <?= $category === $option ? 'selected' : '' ?>><?= bakery_h($option) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </label>
+                    <label>
+                        Sort
+                        <select name="sort">
+                            <option value="newest" <?= $sort === 'newest' ? 'selected' : '' ?>>Newest</option>
+                            <option value="name" <?= $sort === 'name' ? 'selected' : '' ?>>Name</option>
+                            <option value="price_asc" <?= $sort === 'price_asc' ? 'selected' : '' ?>>Price: low to high</option>
+                            <option value="price_desc" <?= $sort === 'price_desc' ? 'selected' : '' ?>>Price: high to low</option>
+                        </select>
+                    </label>
+                    <button class="button" type="submit">Apply</button>
+                </form>
                 <?php if ($products->num_rows): ?>
                     <div class="product-grid">
                         <?php while ($product = $products->fetch_assoc()): ?>
                             <article class="product">
-                                <img
-                                    src="<?= htmlspecialchars($product['image_path'], ENT_QUOTES, 'UTF-8') ?>"
-                                    alt="<?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?>"
-                                    loading="lazy"
-                                >
+                                <a href="product.php?id=<?= (int) $product['id'] ?>">
+                                    <img
+                                        src="<?= bakery_h($product['image_path']) ?>"
+                                        alt="<?= bakery_h($product['name']) ?>"
+                                        loading="lazy"
+                                    >
+                                </a>
                                 <div class="product-copy">
-                                    <h3><?= htmlspecialchars($product['name'], ENT_QUOTES, 'UTF-8') ?></h3>
+                                    <p class="product-category"><?= bakery_h($product['category']) ?></p>
+                                    <h3><?= bakery_h($product['name']) ?></h3>
                                     <?php if ($product['description'] !== ''): ?>
-                                        <p class="product-description">
-                                            <?= htmlspecialchars($product['description'], ENT_QUOTES, 'UTF-8') ?>
-                                        </p>
+                                        <p class="product-description"><?= bakery_h($product['description']) ?></p>
+                                    <?php endif; ?>
+                                    <?php if ((int) $product['review_count'] > 0): ?>
+                                        <p class="product-rating"><?= bakery_h($product['avg_rating']) ?> / 5 · <?= (int) $product['review_count'] ?> review<?= (int) $product['review_count'] === 1 ? '' : 's' ?></p>
                                     <?php endif; ?>
                                     <p class="product-price">₹<?= number_format((float) $product['price'], 2) ?></p>
                                     <div class="product-actions">
-                                        <button class="button add-to-cart" type="button">Add to cart</button>
-                                        <button class="button outline" type="button">View details</button>
+                                        <?php if ((int) $product['needs_photo'] === 1): ?>
+                                            <a class="button add-to-cart" href="product.php?id=<?= (int) $product['id'] ?>">Add photo and cart</a>
+                                        <?php else: ?>
+                                            <form method="post" action="cart-add.php">
+                                                <input type="hidden" name="csrf" value="<?= bakery_h(bakery_csrf()) ?>">
+                                                <input type="hidden" name="product_id" value="<?= (int) $product['id'] ?>">
+                                                <input type="hidden" name="return" value="menu.php">
+                                                <button class="button add-to-cart" type="submit">Add to cart</button>
+                                            </form>
+                                        <?php endif; ?>
+                                        <a class="button outline" href="product.php?id=<?= (int) $product['id'] ?>">View details</a>
                                     </div>
                                 </div>
                             </article>
                         <?php endwhile; ?>
                     </div>
                 <?php else: ?>
-                    <p class="empty">There are no cakes on the menu right now. Please check back soon.</p>
+                    <p class="empty">No cakes match that search. Try another name or category.</p>
                 <?php endif; ?>
             </div>
         </section>
     </main>
-
-    <footer class="footer">
-        <div class="container">
-            <div class="footer-grid">
-                <div>
-                    <a class="brand" href="home.php" style="color: white">Sweet<span> Cake</span></a>
-                    <p>Beautiful cakes for life's sweetest moments.</p>
-                </div>
-                <div>
-                    <h3>Quick Links</h3>
-                    <p>
-                        <a href="home.php">Home</a><br>
-                        <a href="login.php">Sign In</a><br>
-                        <a href="registration.php">Register</a><br>
-                        <a href="contact.php">Contact</a>
-                    </p>
-                </div>
-                <div>
-                    <h3>Contact</h3>
-                    <p>+91 98765 43210<br>info@cakebakery.com<br>Mumbai, India</p>
-                </div>
-            </div>
-            <div class="copyright">© 2026 Sweet Cake Bakery</div>
-        </div>
-    </footer>
+    <?php include __DIR__ . '/includes/site-footer.php'; ?>
 </body>
 </html>

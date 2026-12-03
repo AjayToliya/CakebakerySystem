@@ -112,11 +112,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="row">
                     <div class="field">
                         <label for="password">Password</label>
-                        <input id="password" name="password" type="password" minlength="6" required>
+                        <div class="password-field">
+                            <input id="password" name="password" type="password" minlength="6" required>
+                            <button class="password-toggle" type="button" data-target="password">Show</button>
+                        </div>
                     </div>
                     <div class="field">
                         <label for="confirmPassword">Confirm password</label>
-                        <input id="confirmPassword" name="confirmPassword" type="password" minlength="6" required>
+                        <div class="password-field">
+                            <input id="confirmPassword" name="confirmPassword" type="password" minlength="6" required>
+                            <button class="password-toggle" type="button" data-target="confirmPassword">Show</button>
+                        </div>
                     </div>
                 </div>
                 <button class="button">Register</button>
@@ -126,10 +132,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <aside class="info-card">
                 <h2>Made for sweet moments</h2>
                 <p>Create an account with your bakery details.</p>
-                <p>☎ +91 98765 43210</p>
-                <p>✉ info@cakebakery.com</p>
+                <p>☎ <?= bakery_h(BAKERY_PHONE) ?></p>
+                <p>✉ <?= bakery_h(BAKERY_EMAIL) ?></p>
+                <p>⌖ <?= bakery_h(BAKERY_ADDRESS) ?></p>
             </aside>
         </div>
     </main>
+    <?php include __DIR__ . '/includes/site-footer.php'; ?>
 </body>
 </html>

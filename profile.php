@@ -49,34 +49,69 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $first = trim($_POST['first_name'] ?? '');
         $last = trim($_POST['last_name'] ?? '');
+        $email = strtolower(trim($_POST['email'] ?? ''));
+        $mobile = trim($_POST['mobile'] ?? '');
         $extraEmail = strtolower(trim($_POST['extra_email'] ?? ''));
+        $address = trim($_POST['address_line'] ?? '');
+        $city = trim($_POST['city'] ?? '');
+        $pincode = trim($_POST['pincode'] ?? '');
 
         if ($first === '' || $last === '') {
             $profileMessage = 'Please enter your first and last name.';
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
+            $profileMessage = 'Please enter a valid account email address.';
+        } elseif (!preg_match('/^[0-9]{10}$/', $mobile)) {
+            $profileMessage = 'Enter a valid 10-digit mobile number.';
         } elseif (strlen($extraEmail) > 190) {
             $profileMessage = 'The extra email address must be no longer than 190 characters.';
         } elseif ($extraEmail !== '' && !filter_var($extraEmail, FILTER_VALIDATE_EMAIL)) {
             $profileMessage = 'Please enter a valid extra email address.';
-        } elseif ($extraEmail !== '' && $extraEmail === strtolower(trim($accountUser['email']))) {
+        } elseif ($extraEmail !== '' && $extraEmail === $email) {
             $profileMessage = 'Primary and secondary email addresses must be different.';
+        } elseif (strlen($address) > 255 || strlen($city) > 100) {
+            $profileMessage = 'Shorten the address or city and try again.';
+        } elseif ($pincode !== '' && !preg_match('/^[0-9]{6}$/', $pincode)) {
+            $profileMessage = 'Enter a 6-digit PIN code, or leave it blank.';
         } else {
             $extraEmailValue = $extraEmail !== '' ? $extraEmail : null;
-            $stmt = $con->prepare('UPDATE users SET first_name = ?, last_name = ?, extra_email = ? WHERE id = ?');
-            $stmt->bind_param('sssi', $first, $last, $extraEmailValue, $userId);
-            if ($stmt->execute()) {
-                $profileSuccess = true;
-                $_SESSION['user_name'] = $first;
-                $_SESSION['uname'] = $first;
-            } elseif ($stmt->errno === 1062) {
-                $profileMessage = 'That email or mobile number is already registered to another account.';
-            } else {
-                $profileMessage = 'Your profile could not be saved. Please try again.';
+            $addressValue = $address !== '' ? $address : null;
+            $cityValue = $city !== '' ? $city : null;
+            $pincodeValue = $pincode !== '' ? $pincode : null;
+            try {
+                $stmt = $con->prepare(
+                    'UPDATE users
+                     SET first_name = ?, last_name = ?, email = ?, mobile = ?, extra_email = ?, address_line = ?, city = ?, pincode = ?
+                     WHERE id = ?'
+                );
+                $stmt->bind_param(
+                    'ssssssssi',
+                    $first,
+                    $last,
+                    $email,
+                    $mobile,
+                    $extraEmailValue,
+                    $addressValue,
+                    $cityValue,
+                    $pincodeValue,
+                    $userId
+                );
+                if ($stmt->execute()) {
+                    $profileSuccess = true;
+                    $_SESSION['user_name'] = $first;
+                    $_SESSION['uname'] = $first;
+                } else {
+                    $profileMessage = 'Your profile could not be saved. Please try again.';
+                }
+            } catch (mysqli_sql_exception $exception) {
+                $profileMessage = $exception->getCode() === 1062
+                    ? 'That email or mobile number is already registered to another account.'
+                    : 'Your profile could not be saved. Please try again.';
             }
         }
     }
 }
 
-$stmt = $con->prepare('SELECT first_name, last_name, email, mobile, extra_email FROM users WHERE id = ? LIMIT 1');
+$stmt = $con->prepare('SELECT first_name, last_name, email, mobile, extra_email, address_line, city, pincode FROM users WHERE id = ? LIMIT 1');
 $stmt->bind_param('i', $userId);
 $stmt->execute();
 $user = $stmt->get_result()->fetch_assoc();
@@ -143,21 +178,41 @@ $h = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')
                         </div>
                     </div>
                     <div class="field">
-                        <label for="email">Account email (cannot be changed here)</label>
+                        <label for="email">Account email</label>
                         <input
                             id="email"
+                            name="email"
                             type="email"
-                            value="<?= $h($user['email']) ?>"
-                            readonly
+                            required
+                            maxlength="190"
+                            value="<?= $h($_POST['email'] ?? $user['email']) ?>"
                         >
                     </div>
                     <div class="field">
-                        <label for="mobile">Mobile number (cannot be changed here)</label>
+                        <label for="mobile">Mobile number</label>
                         <input
                             id="mobile"
-                            value="<?= $h($user['mobile']) ?>"
-                            readonly
+                            name="mobile"
+                            inputmode="numeric"
+                            pattern="[0-9]{10}"
+                            maxlength="10"
+                            required
+                            value="<?= $h($_POST['mobile'] ?? $user['mobile']) ?>"
                         >
+                    </div>
+                    <div class="field">
+                        <label for="address_line">Delivery address</label>
+                        <textarea id="address_line" name="address_line" maxlength="255"><?= $h($_POST['address_line'] ?? $user['address_line']) ?></textarea>
+                    </div>
+                    <div class="row">
+                        <div class="field">
+                            <label for="city">City</label>
+                            <input id="city" name="city" maxlength="100" value="<?= $h($_POST['city'] ?? $user['city']) ?>">
+                        </div>
+                        <div class="field">
+                            <label for="pincode">PIN code</label>
+                            <input id="pincode" name="pincode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" value="<?= $h($_POST['pincode'] ?? $user['pincode']) ?>">
+                        </div>
                     </div>
                     <div class="field">
                         <label for="extra_email">Secondary email address (optional)</label>
@@ -184,35 +239,44 @@ $h = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')
 
                     <div class="field">
                         <label for="current_password">Current password</label>
-                        <input
-                            id="current_password"
-                            name="current_password"
-                            type="password"
-                            autocomplete="current-password"
-                            required
-                        >
+                        <div class="password-field">
+                            <input
+                                id="current_password"
+                                name="current_password"
+                                type="password"
+                                autocomplete="current-password"
+                                required
+                            >
+                            <button class="password-toggle" type="button" data-target="current_password">Show</button>
+                        </div>
                     </div>
                     <div class="field">
                         <label for="new_password">New password</label>
-                        <input
-                            id="new_password"
-                            name="new_password"
-                            type="password"
-                            minlength="6"
-                            autocomplete="new-password"
-                            required
-                        >
+                        <div class="password-field">
+                            <input
+                                id="new_password"
+                                name="new_password"
+                                type="password"
+                                minlength="6"
+                                autocomplete="new-password"
+                                required
+                            >
+                            <button class="password-toggle" type="button" data-target="new_password">Show</button>
+                        </div>
                     </div>
                     <div class="field">
                         <label for="confirm_password">Confirm new password</label>
-                        <input
-                            id="confirm_password"
-                            name="confirm_password"
-                            type="password"
-                            minlength="6"
-                            autocomplete="new-password"
-                            required
-                        >
+                        <div class="password-field">
+                            <input
+                                id="confirm_password"
+                                name="confirm_password"
+                                type="password"
+                                minlength="6"
+                                autocomplete="new-password"
+                                required
+                            >
+                            <button class="password-toggle" type="button" data-target="confirm_password">Show</button>
+                        </div>
                     </div>
                     <button class="button" type="submit">Update password</button>
                 </form>
@@ -227,16 +291,17 @@ $h = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')
               
               
                 <p><?= $h($user['email']) ?></p>
-
-
-
                 <p><?= $h($user['mobile']) ?></p>
                 <?php if (!empty($user['extra_email'])): ?>
-                    
+                    <p><?= $h($user['extra_email']) ?></p>
+                <?php endif; ?>
+                <?php if (!empty($user['address_line'])): ?>
+                    <p><?= $h($user['address_line']) ?>, <?= $h($user['city']) ?> <?= $h($user['pincode']) ?></p>
                 <?php endif; ?>
                 <a class="button outline" href="logout.php">Logout</a>
             </aside>
         </div>
     </main>
+    <?php include __DIR__ . '/includes/site-footer.php'; ?>
 </body>
 </html>

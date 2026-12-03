@@ -2,7 +2,17 @@
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
+if (!isset($con)) {
+    require_once __DIR__ . '/dbconnection.php';
+}
+require_once __DIR__ . '/cart.php';
+
 $isSignedIn = !empty($_SESSION['user_id']);
+$currentPage = basename($_SERVER['SCRIPT_NAME'] ?? '');
+$cartCount = bakery_cart_count($con);
+$navClass = static function (string $page) use ($currentPage): string {
+    return $currentPage === $page ? ' class="active"' : '';
+};
 ?>
 <header class="header">
     <nav class="container nav">
@@ -13,12 +23,14 @@ $isSignedIn = !empty($_SESSION['user_id']);
             <span></span>
         </button>
         <div class="links" id="siteLinks">
-            <a href="home.php">Home</a>
-            <a href="menu.php">Menu</a>
-            <a href="contact.php">Contact</a>
-            <a class="button outline cart-nav" href="cart.php">Cart <span>0</span></a>
+            <a<?= $navClass('home.php') ?> href="home.php">Home</a>
+            <a<?= $navClass('menu.php') ?> href="menu.php">Menu</a>
+            <a<?= $navClass('contact.php') ?> href="contact.php">Contact</a>
+            <a class="button outline cart-nav<?= $currentPage === 'cart.php' ? ' active' : '' ?>" href="cart.php">Cart <span><?= (int) $cartCount ?></span></a>
             <?php if ($isSignedIn): ?>
-                <a class="profile-link" href="profile.php" aria-label="My profile" title="My profile">
+                <a<?= $navClass('orders.php') ?> href="orders.php">Orders</a>
+                <a<?= $navClass('my-messages.php') ?> href="my-messages.php">Replies</a>
+                <a class="profile-link<?= $currentPage === 'profile.php' ? ' active' : '' ?>" href="profile.php" aria-label="My profile" title="My profile">
                     <svg viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="12" cy="12" r="10"/>
                         <circle class="profile-icon-cutout" cx="12" cy="9" r="3"/>
@@ -31,12 +43,20 @@ $isSignedIn = !empty($_SESSION['user_id']);
                 </a>
                 <a class="button outline" href="logout.php">Logout</a>
             <?php else: ?>
-                <a href="registration.php">Register</a>
-                <a class="button outline" href="login.php">Sign In</a>
+                <a<?= $navClass('registration.php') ?> href="registration.php">Register</a>
+                <a class="button outline<?= $currentPage === 'login.php' ? ' active' : '' ?>" href="login.php">Sign In</a>
             <?php endif; ?>
         </div>
     </nav>
 </header>
+<?php if (!empty($_SESSION['flash']['message'])): ?>
+    <div class="container">
+        <div class="notice flash-notice<?= ($_SESSION['flash']['type'] ?? '') === 'error' ? ' error' : '' ?>">
+            <?= bakery_h($_SESSION['flash']['message']) ?>
+        </div>
+    </div>
+    <?php unset($_SESSION['flash']); ?>
+<?php endif; ?>
 <script>
 document.querySelector('.menu-toggle').addEventListener('click', function () {
     const isExpanded = this.getAttribute('aria-expanded') === 'true';

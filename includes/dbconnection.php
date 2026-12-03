@@ -6,4 +6,7 @@ if ($con->connect_error) {
     exit('Database connection failed. Import database/cakeweb_db.sql and check includes/dbconnection.php.');
 }
 $con->set_charset('utf8mb4');
+require_once __DIR__ . '/app.php';
+require_once __DIR__ . '/schema.php';
+bakery_ensure_schema($con);
 ?>

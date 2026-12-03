@@ -30,11 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $replyNotice = 'Enter a reply of up to 3,000 characters.';
         $replyNoticeType = 'error';
     } else {
-        $check = $con->prepare('SELECT id FROM contact_messages WHERE id = ? LIMIT 1');
+        $check = $con->prepare('SELECT id, name, email FROM contact_messages WHERE id = ? LIMIT 1');
         $check->bind_param('i', $messageId);
         $check->execute();
+        $suggestion = $check->get_result()->fetch_assoc();
 
-        if (!$check->get_result()->fetch_assoc()) {
+        if (!$suggestion) {
             $replyNotice = 'That suggestion no longer exists.';
             $replyNoticeType = 'error';
         } else {
@@ -46,7 +47,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             $save->bind_param('iis', $messageId, $adminId, $replyText);
             if ($save->execute()) {
-                $replyNotice = 'Your reply was saved successfully.';
+                $sent = bakery_send_mail(
+                    $suggestion['email'],
+                    'Reply from Sweet Cake Bakery',
+                    "Hello {$suggestion['name']},\n\n{$replyText}\n\nYou can also read this reply after signing in at Sweet Cake.\n\n" . BAKERY_ADDRESS
+                );
+                $replyNotice = $sent
+                    ? 'Your reply was saved and emailed to the customer.'
+                    : 'Your reply was saved. Email could not be sent from this server. The customer can read it after signing in with the same email.';
                 $replyNoticeType = 'success';
             } else {
                 $replyNotice = 'The reply could not be saved. Please try again.';

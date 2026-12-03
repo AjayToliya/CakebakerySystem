@@ -1,6 +1,7 @@
 <?php
 session_start();
 require __DIR__ . '/includes/dbconnection.php';
+require __DIR__ . '/includes/cart.php';
 if (!empty($_SESSION['user_id'])) { header('Location: profile.php'); exit; }
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -16,6 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['user_name'] = $user['first_name'];
         $_SESSION['uid'] = $user['id'];
         $_SESSION['uname'] = $user['first_name'];
+        bakery_merge_guest_cart($con);
         header('Location: home.php'); exit;
     }
     $message = 'Email/mobile number or password is incorrect.';
@@ -59,7 +61,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
                 <div class="field">
                     <label for="password">Password</label>
-                    <input id="password" name="password" type="password" required>
+                    <div class="password-field">
+                        <input id="password" name="password" type="password" required>
+                        <button class="password-toggle" type="button" data-target="password">Show</button>
+                    </div>
                 </div>
                 <p><a href="forgot-password.php">Forgot password?</a></p>
                 <button class="button">Sign In</button>
@@ -70,9 +75,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <h2>Bakery details</h2>
                 <p>☎ +91 98765 43210</p>
                 <p>✉ info@cakebakery.com</p>
-                <p>⌖ Mumbai, India</p>
+                <p>⌖ <?= bakery_h(BAKERY_ADDRESS) ?></p>
             </aside>
         </div>
     </main>
+    <?php include __DIR__ . '/includes/site-footer.php'; ?>
 </body>
 </html>

@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="container form-layout">
             <form class="form-card" method="post">
                 <h2>Share a suggestion</h2>
-                <p>Tell us how we can improve your bakery experience.</p>
+                <p>A reply is saved for this email. Sign in with the same address and open Replies to read it.</p>
 
                 <?php if ($success): ?>
                     <div class="notice">Your suggestion was sent successfully. Thank you!</div>
@@ -83,11 +83,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <aside class="info-card">
                 <h2>Visit our bakery</h2>
-                <p>☎ +91 98765 43210</p>
-                <p>✉ info@cakebakery.com</p>
-                <p>⌖ #890 Bakery Street, Mumbai, India </p>
+                <p>☎ <?= bakery_h(BAKERY_PHONE) ?></p>
+                <p>✉ <?= bakery_h(BAKERY_EMAIL) ?></p>
+                <p>⌖ <?= bakery_h(BAKERY_ADDRESS) ?></p>
             </aside>
         </div>
     </main>
+    <?php include __DIR__ . '/includes/site-footer.php'; ?>
 </body>
 </html>
