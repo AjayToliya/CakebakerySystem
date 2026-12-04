@@ -73,6 +73,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $newImagePath = '';
         $oldImagePath = '';
         $isAvailable = isset($_POST['is_available']) ? 1 : 0;
+        $needsPhoto = isset($_POST['needs_photo']) ? 1 : 0;
+        $categoryOptions = ['Cakes', 'Cupcakes', 'Pastries', 'Custom'];
+        $category = is_string($_POST['category'] ?? null) ? $_POST['category'] : 'Cakes';
         $image = $_FILES['image'] ?? null;
         $hasImage = is_array($image) && ($image['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
 
@@ -86,6 +89,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = 'Product descriptions must be 2,000 characters or fewer.';
         } elseif (($priceInput = trim($pricePost)) === '' || !is_numeric($priceInput) || (float) $priceInput < 0 || (float) $priceInput > 99999999.99) {
             $message = 'Enter a valid price between 0 and 99,999,999.99.';
+        } elseif (!in_array($category, $categoryOptions, true)) {
+            $message = 'Choose a product category.';
         } elseif ($action === 'add' && !$hasImage) {
             $message = 'Choose a product image smaller than 5 MB.';
         } elseif ($hasImage && (($image['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || ($image['size'] ?? 0) > 5 * 1024 * 1024)) {
@@ -134,23 +139,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $price = number_format((float) $priceInput, 2, '.', '');
                     if ($action === 'add') {
                         $statement = $con->prepare(
-                            'INSERT INTO products (name, description, price, image_path) VALUES (?, ?, ?, ?)'
+                            'INSERT INTO products (name, description, category, price, image_path, needs_photo) VALUES (?, ?, ?, ?, ?, ?)'
                         );
-                        $statement->bind_param('ssss', $name, $description, $price, $newImagePath);
+                        $statement->bind_param('sssssi', $name, $description, $category, $price, $newImagePath, $needsPhoto);
                         $statement->execute();
                         $redirect = 'products.php?created=1';
                     } elseif ($hasImage) {
                         $statement = $con->prepare(
-                            'UPDATE products SET name = ?, description = ?, price = ?, image_path = ?, is_available = ? WHERE id = ?'
+                            'UPDATE products SET name = ?, description = ?, category = ?, price = ?, image_path = ?, needs_photo = ?, is_available = ? WHERE id = ?'
                         );
-                        $statement->bind_param('ssssii', $name, $description, $price, $newImagePath, $isAvailable, $id);
+                        $statement->bind_param('sssssiii', $name, $description, $category, $price, $newImagePath, $needsPhoto, $isAvailable, $id);
                         $statement->execute();
                         $redirect = 'products.php?saved=1';
                     } else {
                         $statement = $con->prepare(
-                            'UPDATE products SET name = ?, description = ?, price = ?, is_available = ? WHERE id = ?'
+                            'UPDATE products SET name = ?, description = ?, category = ?, price = ?, needs_photo = ?, is_available = ? WHERE id = ?'
                         );
-                        $statement->bind_param('sssii', $name, $description, $price, $isAvailable, $id);
+                        $statement->bind_param('ssssiii', $name, $description, $category, $price, $needsPhoto, $isAvailable, $id);
                         $statement->execute();
                         $redirect = 'products.php?saved=1';
                     }
@@ -185,7 +190,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 if ($editId) {
     $statement = $con->prepare(
-        'SELECT id, name, description, price, image_path, is_available FROM products WHERE id = ? LIMIT 1'
+        'SELECT id, name, description, category, price, image_path, needs_photo, is_available FROM products WHERE id = ? LIMIT 1'
     );
     $statement->bind_param('i', $editId);
     $statement->execute();
@@ -193,7 +198,7 @@ if ($editId) {
 }
 
 $products = $con->query(
-    'SELECT id, name, description, price, image_path, is_available, created_at FROM products ORDER BY id DESC'
+    'SELECT id, name, description, category, price, image_path, needs_photo, is_available, created_at FROM products ORDER BY id DESC'
 );
 $activePage = 'products';
 $adminPageTitle = 'Products';
@@ -203,6 +208,11 @@ $h = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')
 $formName = $_POST['name'] ?? ($editingProduct['name'] ?? '');
 $formDescription = $_POST['description'] ?? ($editingProduct['description'] ?? '');
 $formPrice = $_POST['price'] ?? ($editingProduct['price'] ?? '');
+$formCategory = $_POST['category'] ?? ($editingProduct['category'] ?? 'Cakes');
+$formNeedsPhoto = $_SERVER['REQUEST_METHOD'] === 'POST'
+    ? (isset($_POST['needs_photo']) ? 1 : 0)
+    : (int) ($editingProduct['needs_photo'] ?? 0);
+$categoryOptions = ['Cakes', 'Cupcakes', 'Pastries', 'Custom'];
 ?>
 <?php if ($successMessage !== ''): ?>
     <div class="form-notice form-notice-success"><?= $h($successMessage) ?></div>
@@ -233,6 +243,14 @@ $formPrice = $_POST['price'] ?? ($editingProduct['price'] ?? '');
                 </div>
             </div>
             <div class="admin-field">
+                <label for="product-category">Category</label>
+                <select id="product-category" name="category">
+                    <?php foreach ($categoryOptions as $option): ?>
+                        <option value="<?= $h($option) ?>" <?= $formCategory === $option ? 'selected' : '' ?>><?= $h($option) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="admin-field">
                 <label for="product-description">Description</label>
                 <textarea id="product-description" name="description" rows="4" maxlength="2000"><?= $h($formDescription) ?></textarea>
             </div>
@@ -241,6 +259,10 @@ $formPrice = $_POST['price'] ?? ($editingProduct['price'] ?? '');
                 <input id="product-image" name="image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
                 <small class="field-help">Current image: <?= $h(basename($editingProduct['image_path'])) ?>. JPG, PNG, or WebP; maximum file size 5 MB.</small>
             </div>
+            <label class="availability-field">
+                <input type="checkbox" name="needs_photo" value="1" <?= $formNeedsPhoto === 1 ? 'checked' : '' ?>>
+                Customer must upload a photo (custom cake)
+            </label>
             <label class="availability-field">
                 <input type="checkbox" name="is_available" value="1" <?= (int) $editingProduct['is_available'] === 1 ? 'checked' : '' ?>>
                 Show this product on the public menu
@@ -273,6 +295,14 @@ $formPrice = $_POST['price'] ?? ($editingProduct['price'] ?? '');
                 </div>
             </div>
             <div class="admin-field">
+                <label for="add-product-category">Category</label>
+                <select id="add-product-category" name="category">
+                    <?php foreach ($categoryOptions as $option): ?>
+                        <option value="<?= $h($option) ?>" <?= $formCategory === $option ? 'selected' : '' ?>><?= $h($option) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="admin-field">
                 <label for="product-description">Description</label>
                 <textarea id="product-description" name="description" rows="4" maxlength="2000"><?= $h($formDescription) ?></textarea>
             </div>
@@ -281,6 +311,10 @@ $formPrice = $_POST['price'] ?? ($editingProduct['price'] ?? '');
                 <input id="product-image" name="image" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required>
                 <small class="field-help">JPG, PNG, or WebP; maximum file size 5 MB.</small>
             </div>
+            <label class="availability-field">
+                <input type="checkbox" name="needs_photo" value="1" <?= $formNeedsPhoto === 1 ? 'checked' : '' ?>>
+                Customer must upload a photo (custom cake)
+            </label>
             <button class="admin-submit product-submit" type="submit">Add product</button>
         </form>
     </section>
@@ -296,7 +330,7 @@ $formPrice = $_POST['price'] ?? ($editingProduct['price'] ?? '');
     <div class="table-wrap">
         <table>
             <thead>
-                <tr><th>Product</th><th>Description</th><th>Price</th><th>Availability</th><th>Added</th><th>Actions</th></tr>
+                <tr><th>Product</th><th>Category</th><th>Price</th><th>Availability</th><th>Added</th><th>Actions</th></tr>
             </thead>
             <tbody>
                 <?php if ($products->num_rows): ?>
@@ -308,7 +342,7 @@ $formPrice = $_POST['price'] ?? ($editingProduct['price'] ?? '');
                                     <span class="table-primary"><?= $h($product['name']) ?></span>
                                 </div>
                             </td>
-                            <td class="message-cell"><?= $h($product['description']) ?></td>
+                            <td><?= $h($product['category']) ?><?= (int) $product['needs_photo'] === 1 ? ' · photo' : '' ?></td>
                             <td>₹<?= number_format((float) $product['price'], 2) ?></td>
                             <td><?= (int) $product['is_available'] === 1 ? 'Available' : 'Hidden' ?></td>
                             <td><?= $h($product['created_at']) ?></td>

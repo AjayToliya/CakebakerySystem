@@ -121,7 +121,7 @@ $products = $statement->get_result();
                                             <form method="post" action="cart-add.php">
                                                 <input type="hidden" name="csrf" value="<?= bakery_h(bakery_csrf()) ?>">
                                                 <input type="hidden" name="product_id" value="<?= (int) $product['id'] ?>">
-                                                <input type="hidden" name="return" value="menu.php">
+                                                <input type="hidden" name="return" value="<?= bakery_h('menu.php' . ($search !== '' || $category !== 'all' || $sort !== 'newest' ? '?' . http_build_query(['q' => $search, 'category' => $category, 'sort' => $sort]) : '')) ?>">
                                                 <button class="button add-to-cart" type="submit">Add to cart</button>
                                             </form>
                                         <?php endif; ?>

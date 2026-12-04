@@ -4,21 +4,64 @@ if (empty($_SESSION['admin_id'])) {
     header('Location: login.php');
     exit;
 }
+require __DIR__ . '/../includes/dbconnection.php';
+
+$statuses = ['Pending', 'Published', 'Hidden'];
+$notice = '';
+$noticeType = 'success';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $reviewId = filter_var($_POST['review_id'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $status = $_POST['status'] ?? '';
+    if (!bakery_csrf_ok()) {
+        $notice = 'The form expired. Reload the page and try again.';
+        $noticeType = 'error';
+    } elseif (!$reviewId || !in_array($status, $statuses, true)) {
+        $notice = 'Choose a valid review and status.';
+        $noticeType = 'error';
+    } else {
+        $update = $con->prepare('UPDATE reviews SET status = ? WHERE id = ?');
+        $update->bind_param('si', $status, $reviewId);
+        $update->execute();
+        header('Location: reviews.php?saved=1');
+        exit;
+    }
+}
+
+$reviewQuery = $con->query(
+    'SELECT r.id, r.rating, r.review_text, r.status, r.created_at,
+            u.first_name, u.last_name, u.email, p.name AS product_name
+     FROM reviews r
+     JOIN users u ON u.id = r.user_id
+     JOIN products p ON p.id = r.product_id
+     ORDER BY r.id DESC'
+);
+$reviews = $reviewQuery ? $reviewQuery->fetch_all(MYSQLI_ASSOC) : [];
+$published = 0;
+$pending = 0;
+$ratingTotal = 0;
+foreach ($reviews as $review) {
+    $ratingTotal += (int) $review['rating'];
+    if ($review['status'] === 'Published') {
+        $published++;
+    } elseif ($review['status'] === 'Pending') {
+        $pending++;
+    }
+}
+$average = $reviews ? $ratingTotal / count($reviews) : 0;
+if (isset($_GET['saved'])) {
+    $notice = 'Review status saved. Published reviews show on the cake page.';
+}
+
 $activePage = 'reviews';
 $adminPageTitle = 'Reviews';
-$adminPageSubtitle = 'Customer feedback for Sweet Cake Bakery.';
+$adminPageSubtitle = 'Customer feedback saved from completed orders.';
 include __DIR__ . '/includes/admin-header.php';
-$reviews = [
-    ['name' => 'Priya Sharma', 'email' => 'priya.sharma@example.com', 'product' => 'Black Forest Cake', 'rating' => 5, 'review' => 'The cake looked beautiful and tasted fresh. It was delivered exactly on time for our celebration.', 'date' => '24 Nov 2026', 'status' => 'Published'],
-    ['name' => 'Rahul Mehta', 'email' => 'rahul.mehta@example.com', 'product' => 'Chocolate Cake', 'rating' => 4, 'review' => 'Very rich chocolate flavour and generous portion. The box could have been packaged more securely.', 'date' => '23 Nov 2026', 'status' => 'Published'],
-    ['name' => 'Anjali Patel', 'email' => 'anjali.patel@example.com', 'product' => 'Red Velvet Cake', 'rating' => 5, 'review' => 'Excellent cream cheese frosting and soft layers. Everyone at the party loved it.', 'date' => '22 Nov 2026', 'status' => 'Published'],
-    ['name' => 'Vikas Singh', 'email' => 'vikas.singh@example.com', 'product' => 'Pineapple Cake', 'rating' => 3, 'review' => 'The taste was good, but the cake arrived slightly later than the selected delivery slot.', 'date' => '21 Nov 2026', 'status' => 'Pending'],
-    ['name' => 'Neha Gupta', 'email' => 'neha.gupta@example.com', 'product' => 'Custom Photo Cake', 'rating' => 5, 'review' => 'The photo print was clear and the design matched exactly what I requested. Highly recommended.', 'date' => '20 Nov 2026', 'status' => 'Published'],
-    ['name' => 'Arjun Nair', 'email' => 'arjun.nair@example.com', 'product' => 'Cup Cakes', 'rating' => 2, 'review' => 'Some cupcakes were dry and the delivery packaging was damaged.', 'date' => '19 Nov 2026', 'status' => 'Hidden'],
-];
 $h = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
-$average = array_sum(array_column($reviews, 'rating')) / count($reviews);
 ?>
+<?php if ($notice !== ''): ?>
+    <div class="form-notice form-notice-<?= $noticeType === 'error' ? 'error' : 'success' ?>"><?= $h($notice) ?></div>
+<?php endif; ?>
 <section class="stats-grid review-stats">
     <article class="stat-card">
         <span class="stat-icon">★</span>
@@ -33,12 +76,12 @@ $average = array_sum(array_column($reviews, 'rating')) / count($reviews);
     <article class="stat-card">
         <span class="stat-icon">✓</span>
         <div class="stat-label">Published</div>
-        <div class="stat-value">4</div>
+        <div class="stat-value"><?= $published ?></div>
     </article>
     <article class="stat-card">
         <span class="stat-icon">◷</span>
         <div class="stat-label">Awaiting review</div>
-        <div class="stat-value">1</div>
+        <div class="stat-value"><?= $pending ?></div>
     </article>
 </section>
 
@@ -46,7 +89,7 @@ $average = array_sum(array_column($reviews, 'rating')) / count($reviews);
     <div class="card-heading">
         <div>
             <h2>Customer reviews</h2>
-            <p>Moderate feedback and track customer satisfaction</p>
+            <p>Publish a review to show it on the menu, or hide it</p>
         </div>
         <button class="admin-action order-export" id="review-export" type="button">Export reviews</button>
     </div>
@@ -63,8 +106,10 @@ $average = array_sum(array_column($reviews, 'rating')) / count($reviews);
                 <option value="4">4 stars</option>
                 <option value="3">3 stars</option>
                 <option value="2">2 stars</option>
+                <option value="1">1 star</option>
                 <option value="published">Published</option>
                 <option value="pending">Pending</option>
+                <option value="hidden">Hidden</option>
             </select>
         </label>
     </div>
@@ -82,17 +127,23 @@ $average = array_sum(array_column($reviews, 'rating')) / count($reviews);
                 </tr>
             </thead>
             <tbody id="review-table-body">
+                <?php if (!$reviews): ?>
+                    <tr>
+                        <td colspan="7" class="empty-state">No reviews yet. Customers can review a cake after its order is marked completed.</td>
+                    </tr>
+                <?php endif; ?>
                 <?php foreach ($reviews as $review): ?>
                     <?php
-                    $statusClass = $review['status'] === 'Published' ? 'status-complete'
-                        : ($review['status'] === 'Pending' ? 'status-pending' : 'status-neutral');
+                    $statusClass = bakery_status_class($review['status']);
+                    $name = $review['first_name'] . ' ' . $review['last_name'];
+                    $date = date('d M Y', strtotime($review['created_at']));
                     ?>
-                    <tr data-rating="<?= (int) $review['rating'] ?>" data-status="<?= strtolower($h($review['status'])) ?>">
+                    <tr data-rating="<?= (int) $review['rating'] ?>" data-status="<?= $h(strtolower($review['status'])) ?>">
                         <td>
-                            <span class="table-primary"><?= $h($review['name']) ?></span>
+                            <span class="table-primary"><?= $h($name) ?></span>
                             <span class="table-sub"><?= $h($review['email']) ?></span>
                         </td>
-                        <td><span class="review-product"><?= $h($review['product']) ?></span></td>
+                        <td><span class="review-product"><?= $h($review['product_name']) ?></span></td>
                         <td>
                             <span class="review-stars" aria-label="<?= (int) $review['rating'] ?> out of 5 stars">
                                 <?php for ($i = 1; $i <= 5; $i++): ?>
@@ -101,16 +152,29 @@ $average = array_sum(array_column($reviews, 'rating')) / count($reviews);
                             </span>
                             <span class="review-rating"><?= (int) $review['rating'] ?>.0</span>
                         </td>
-                        <td class="review-copy"><?= $h($review['review']) ?></td>
-                        <td class="order-date"><?= $h($review['date']) ?></td>
-                        <td><span class="status-badge <?= $statusClass ?>"><?= $h($review['status']) ?></span></td>
+                        <td class="review-copy"><?= $h($review['review_text']) ?></td>
+                        <td class="order-date"><?= $h($date) ?></td>
+                        <td>
+                            <span class="status-badge <?= $h($statusClass) ?>"><?= $h($review['status']) ?></span>
+                            <form class="inline-status" method="post">
+                                <input type="hidden" name="csrf" value="<?= $h(bakery_csrf()) ?>">
+                                <input type="hidden" name="review_id" value="<?= (int) $review['id'] ?>">
+                                <label class="visually-hidden" for="review-status-<?= (int) $review['id'] ?>">Status for <?= $h($name) ?></label>
+                                <select id="review-status-<?= (int) $review['id'] ?>" name="status">
+                                    <?php foreach ($statuses as $status): ?>
+                                        <option value="<?= $h($status) ?>" <?= $review['status'] === $status ? 'selected' : '' ?>><?= $h($status) ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button class="admin-action" type="submit">Save</button>
+                            </form>
+                        </td>
                         <td>
                             <button class="review-action" type="button"
-                                data-name="<?= $h($review['name']) ?>"
-                                data-product="<?= $h($review['product']) ?>"
+                                data-name="<?= $h($name) ?>"
+                                data-product="<?= $h($review['product_name']) ?>"
                                 data-rating="<?= (int) $review['rating'] ?>"
-                                data-review="<?= $h($review['review']) ?>"
-                                data-date="<?= $h($review['date']) ?>">•••</button>
+                                data-review="<?= $h($review['review_text']) ?>"
+                                data-date="<?= $h($date) ?>">•••</button>
                         </td>
                     </tr>
                 <?php endforeach; ?>
@@ -123,9 +187,9 @@ $average = array_sum(array_column($reviews, 'rating')) / count($reviews);
     <div class="order-footer">
         <p>Showing <strong id="review-visible-count"><?= count($reviews) ?></strong> of <?= count($reviews) ?> reviews</p>
         <div class="pagination" aria-label="Review pages">
-            <button type="button" disabled aria-label="Previous page">‹</button>
-            <button type="button" class="active" aria-current="page">1</button>
-            <button type="button" disabled aria-label="Next page">›</button>
+            <button id="review-prev" type="button" aria-label="Previous page">‹</button>
+            <button id="review-page" type="button" class="active" aria-current="page">1</button>
+            <button id="review-next" type="button" aria-label="Next page">›</button>
         </div>
     </div>
 </section>
@@ -159,28 +223,41 @@ const reviewRows = [...document.querySelectorAll('#review-table-body tr[data-sta
 const reviewNoResults = document.querySelector('#review-no-results');
 const reviewVisibleCount = document.querySelector('#review-visible-count');
 const reviewModal = document.querySelector('#review-modal');
+const pageSize = 6;
+let page = 1;
 
-function filterReviews() {
+function matchedReviews() {
     const query = reviewSearch.value.trim().toLowerCase();
     const filter = reviewFilter.value;
-    let visible = 0;
-
-    reviewRows.forEach(row => {
+    return reviewRows.filter(row => {
         const matchesQuery = row.textContent.toLowerCase().includes(query);
         const matchesFilter = filter === 'all'
             || row.dataset.rating === filter
             || row.dataset.status === filter;
-        const show = matchesQuery && matchesFilter;
-        row.hidden = !show;
-        if (show) visible++;
+        return matchesQuery && matchesFilter;
     });
-
-    reviewNoResults.hidden = visible !== 0;
-    reviewVisibleCount.textContent = visible;
 }
 
-reviewSearch.addEventListener('input', filterReviews);
-reviewFilter.addEventListener('change', filterReviews);
+function filterReviews() {
+    const matched = matchedReviews();
+    const pages = Math.max(1, Math.ceil(matched.length / pageSize));
+    if (page > pages) page = pages;
+    reviewRows.forEach(row => { row.hidden = true; });
+    matched.forEach((row, index) => {
+        row.hidden = index < (page - 1) * pageSize || index >= page * pageSize;
+    });
+    reviewNoResults.hidden = matched.length !== 0;
+    reviewVisibleCount.textContent = matched.length;
+    document.querySelector('#review-page').textContent = page + ' / ' + pages;
+    document.querySelector('#review-prev').disabled = page <= 1;
+    document.querySelector('#review-next').disabled = page >= pages;
+}
+
+reviewSearch.addEventListener('input', () => { page = 1; filterReviews(); });
+reviewFilter.addEventListener('change', () => { page = 1; filterReviews(); });
+document.querySelector('#review-prev').addEventListener('click', () => { page -= 1; filterReviews(); });
+document.querySelector('#review-next').addEventListener('click', () => { page += 1; filterReviews(); });
+filterReviews();
 
 document.querySelectorAll('.review-action').forEach(button => {
     button.addEventListener('click', () => {
@@ -211,20 +288,18 @@ reviewModal.addEventListener('click', event => {
 
 document.querySelector('#review-export').addEventListener('click', () => {
     const lines = ['Customer,Email,Product,Rating,Review,Date,Status'];
-    reviewRows.forEach(row => {
-        if (!row.hidden) {
-            const cells = [...row.querySelectorAll('td')];
-            const values = [
-                cells[0].querySelector('.table-primary').textContent,
-                cells[0].querySelector('.table-sub').textContent,
-                cells[1].textContent.trim(),
-                cells[2].querySelector('.review-rating').textContent,
-                cells[3].textContent.trim(),
-                cells[4].textContent.trim(),
-                cells[5].textContent.trim()
-            ];
-            lines.push(values.map(value => '"' + value.replace(/"/g, '""') + '"').join(','));
-        }
+    matchedReviews().forEach(row => {
+        const cells = [...row.querySelectorAll('td')];
+        const values = [
+            cells[0].querySelector('.table-primary').textContent,
+            cells[0].querySelector('.table-sub').textContent,
+            cells[1].textContent.trim(),
+            cells[2].querySelector('.review-rating').textContent,
+            cells[3].textContent.trim(),
+            cells[4].textContent.trim(),
+            cells[5].querySelector('.status-badge').textContent.trim()
+        ];
+        lines.push(values.map(value => '"' + value.replace(/"/g, '""') + '"').join(','));
     });
     const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);

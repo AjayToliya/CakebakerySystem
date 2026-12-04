@@ -71,6 +71,12 @@ a:hover {
     gap: 24px;
 }
 
+.links a.active,
+.profile-link.active {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
 .menu-toggle {
     display: none;
     width: 44px;
@@ -101,7 +107,7 @@ a:hover {
 }
 
 .button:hover {
-    background: black ;
+    background: var(--deep);
     text-decoration: none;
 }
 
