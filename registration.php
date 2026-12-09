@@ -1,7 +1,8 @@
 <?php
 require __DIR__ . '/includes/dbconnection.php';
 if (session_status() !== PHP_SESSION_ACTIVE) { session_start(); }
-if (!empty($_SESSION['user_id'])) { header('Location: profile.php'); exit; }
+$return = bakery_safe_return($_POST['return'] ?? $_GET['return'] ?? 'home.php', 'home.php');
+if (!empty($_SESSION['user_id'])) { header('Location: ' . $return); exit; }
 $message = ''; $success = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $first = trim($_POST['firstName'] ?? '');
@@ -69,11 +70,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <main class="section">
         <div class="container form-layout">
             <form class="form-card" method="post">
+                <input type="hidden" name="return" value="<?= htmlspecialchars($return, ENT_QUOTES, 'UTF-8') ?>">
                 <h2>Join our bakery</h2>
                 <p>Enter your details to create an account.</p>
                 <?php if ($success): ?>
                     <div class="notice">
-                        Registration complete. <a href="login.php">Sign in now</a>.
+                        Registration complete. <a href="login.php?return=<?= urlencode($return) ?>">Sign in now</a>.
                     </div>
                 <?php elseif ($message): ?>
                     <div class="notice error">

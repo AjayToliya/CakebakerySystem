@@ -7,6 +7,23 @@ if (empty($_SESSION['user_id'])) {
 require __DIR__ . '/includes/dbconnection.php';
 
 $userId = (int) $_SESSION['user_id'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cancel') {
+    $orderId = filter_var($_POST['order_id'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (!bakery_csrf_ok() || !$orderId) {
+        bakery_flash('That order could not be cancelled. Reload the page and try again.', 'error');
+    } else {
+        $cancel = $con->prepare(
+            'UPDATE orders SET status = \'Cancelled\' WHERE id = ? AND user_id = ? AND status = \'Pending\''
+        );
+        $cancel->bind_param('ii', $orderId, $userId);
+        $cancel->execute();
+        bakery_flash($cancel->affected_rows > 0
+            ? 'The pending order was cancelled.'
+            : 'Only a pending order can be cancelled.');
+    }
+    header('Location: orders.php');
+    exit;
+}
 $orders = $con->prepare(
     'SELECT id, order_code, total, status, delivery_date, delivery_slot, address_line, city, pincode, created_at
      FROM orders WHERE user_id = ? ORDER BY id DESC'
@@ -83,6 +100,14 @@ foreach ($items->get_result() as $item) {
                                     <?= bakery_h($order['address_line']) ?>, <?= bakery_h($order['city']) ?> <?= bakery_h($order['pincode']) ?>
                                 </p>
                                 <p class="product-price">Total ₹<?= number_format((float) $order['total'], 2) ?></p>
+                                <?php if ($order['status'] === 'Pending'): ?>
+                                    <form method="post">
+                                        <input type="hidden" name="csrf" value="<?= bakery_h(bakery_csrf()) ?>">
+                                        <input type="hidden" name="action" value="cancel">
+                                        <input type="hidden" name="order_id" value="<?= (int) $order['id'] ?>">
+                                        <button class="text-button" type="submit">Cancel this order</button>
+                                    </form>
+                                <?php endif; ?>
                             </article>
                         <?php endforeach; ?>
                     </div>

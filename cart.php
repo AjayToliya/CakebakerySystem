@@ -220,8 +220,9 @@ $tomorrow = date('Y-m-d', strtotime('+1 day'));
                             <h2>Delivery</h2>
                             <p class="product-price">Total ₹<?= number_format($total, 2) ?></p>
                             <?php if (!$account): ?>
-                                <p>Sign in to place this order and track it later.</p>
-                                <a class="button" href="login.php">Sign in</a>
+                                <p>Sign in to place this order and track it later. Your cart stays saved.</p>
+                                <a class="button" href="login.php?return=cart.php">Sign in</a>
+                                <p><a href="registration.php?return=cart.php">Create an account</a></p>
                             <?php else: ?>
                                 <form method="post">
                                     <input type="hidden" name="csrf" value="<?= bakery_h(bakery_csrf()) ?>">

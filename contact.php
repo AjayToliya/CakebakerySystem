@@ -11,6 +11,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($name === '' || $body === '') {
         $message = 'Please fill in all fields.';
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) {
+        $message = 'Enter a valid email address so the bakery can reply.';
     } else {
         $stmt = $con->prepare(
             'INSERT INTO contact_messages (name, email, message) VALUES (?, ?, ?)'

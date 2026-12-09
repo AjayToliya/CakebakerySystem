@@ -112,6 +112,7 @@ $publishedReviews = $reviews->get_result();
                                 <label for="photo">Photo for the cake</label>
                                 <input id="photo" name="photo" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required>
                                 <small>JPG, PNG, or WebP. Maximum 5 MB. This photo is printed on the cake.</small>
+                                <img id="photo-preview" class="photo-preview" alt="Preview of the photo for this cake">
                             </div>
                         <?php endif; ?>
                         <button class="button" type="submit">Add to cart</button>
@@ -173,5 +174,20 @@ $publishedReviews = $reviews->get_result();
         </section>
     </main>
     <?php include __DIR__ . '/includes/site-footer.php'; ?>
+    <script>
+    const cakePhoto = document.querySelector('#photo');
+    const cakePreview = document.querySelector('#photo-preview');
+    if (cakePhoto && cakePreview) {
+        cakePhoto.addEventListener('change', function () {
+            const file = cakePhoto.files && cakePhoto.files[0];
+            if (!file) {
+                cakePreview.style.display = 'none';
+                return;
+            }
+            cakePreview.src = URL.createObjectURL(file);
+            cakePreview.style.display = 'block';
+        });
+    }
+    </script>
 </body>
 </html>

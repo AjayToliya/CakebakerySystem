@@ -2,7 +2,8 @@
 session_start();
 require __DIR__ . '/includes/dbconnection.php';
 require __DIR__ . '/includes/cart.php';
-if (!empty($_SESSION['user_id'])) { header('Location: profile.php'); exit; }
+$return = bakery_safe_return($_POST['return'] ?? $_GET['return'] ?? 'home.php', 'home.php');
+if (!empty($_SESSION['user_id'])) { header('Location: ' . $return); exit; }
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $account = trim($_POST['account'] ?? '');
@@ -18,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['uid'] = $user['id'];
         $_SESSION['uname'] = $user['first_name'];
         bakery_merge_guest_cart($con);
-        header('Location: home.php'); exit;
+        header('Location: ' . $return); exit;
     }
     $message = 'Email/mobile number or password is incorrect.';
 }
@@ -42,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <main class="section">
         <div class="container form-layout">
             <form class="form-card" method="post">
+                <input type="hidden" name="return" value="<?= bakery_h($return) ?>">
                 <h2>Welcome back</h2>
                 <p>Sign in to your account.</p>
                 <?php if ($message): ?>
