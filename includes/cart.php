@@ -40,15 +40,15 @@ function bakery_merge_guest_cart(mysqli $con): void
 
     $save = $con->prepare(
         'INSERT INTO cart_items (cart_key, product_id, quantity, custom_image)
-         VALUES (?, ?, ?, ?)
+         VALUES (?, ?, ?, NULLIF(?, \'\'))
          ON DUPLICATE KEY UPDATE
             quantity = LEAST(20, quantity + VALUES(quantity)),
-            custom_image = COALESCE(VALUES(custom_image), custom_image)'
+            custom_image = COALESCE(NULLIF(VALUES(custom_image), \'\'), custom_image)'
     );
     foreach ($items as $item) {
         $productId = (int) $item['product_id'];
         $quantity = (int) $item['quantity'];
-        $image = $item['custom_image'];
+        $image = $item['custom_image'] ?? '';
         $save->bind_param('siis', $user, $productId, $quantity, $image);
         $save->execute();
     }
@@ -62,7 +62,7 @@ function bakery_cart_lines(mysqli $con): array
 {
     $key = bakery_cart_key();
     $statement = $con->prepare(
-        'SELECT c.product_id, c.quantity, c.custom_image, p.name, p.price, p.image_path, p.needs_photo, p.is_available
+        'SELECT c.product_id, c.quantity, c.custom_image, p.name, p.price, p.image_path, p.needs_photo, p.is_available, p.stock
          FROM cart_items c
          JOIN products p ON p.id = c.product_id
          WHERE c.cart_key = ?

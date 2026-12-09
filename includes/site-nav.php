@@ -57,6 +57,12 @@ $navClass = static function (string $page) use ($currentPage): string {
     </div>
     <?php unset($_SESSION['flash']); ?>
 <?php endif; ?>
+<?php if (!empty($_SESSION['mail_preview'])): ?>
+    <div class="container">
+        <div class="notice flash-notice"><?= bakery_h($_SESSION['mail_preview']) ?></div>
+    </div>
+    <?php unset($_SESSION['mail_preview']); ?>
+<?php endif; ?>
 <script>
 document.querySelector('.menu-toggle').addEventListener('click', function () {
     const isExpanded = this.getAttribute('aria-expanded') === 'true';

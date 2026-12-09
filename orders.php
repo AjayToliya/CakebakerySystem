@@ -15,17 +15,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
         $cancel = $con->prepare(
             'UPDATE orders SET status = \'Cancelled\' WHERE id = ? AND user_id = ? AND status = \'Pending\''
         );
+        $con->begin_transaction();
         $cancel->bind_param('ii', $orderId, $userId);
         $cancel->execute();
-        bakery_flash($cancel->affected_rows > 0
-            ? 'The pending order was cancelled.'
-            : 'Only a pending order can be cancelled.');
+        if ($cancel->affected_rows > 0) {
+            $lines = $con->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL');
+            $lines->bind_param('i', $orderId);
+            $lines->execute();
+            $restore = $con->prepare('UPDATE products SET stock = stock + ? WHERE id = ?');
+            foreach ($lines->get_result() as $line) {
+                $qty = (int) $line['quantity'];
+                $productId = (int) $line['product_id'];
+                $restore->bind_param('ii', $qty, $productId);
+                $restore->execute();
+            }
+            $con->commit();
+            bakery_flash('The pending order was cancelled.');
+        } else {
+            $con->rollback();
+            bakery_flash('Only a pending order can be cancelled.', 'error');
+        }
     }
     header('Location: orders.php');
     exit;
 }
 $orders = $con->prepare(
-    'SELECT id, order_code, total, status, delivery_date, delivery_slot, address_line, city, pincode, created_at
+    'SELECT id, order_code, total, status, payment_method, payment_status, delivery_date, delivery_slot, address_line, city, pincode, created_at
      FROM orders WHERE user_id = ? ORDER BY id DESC'
 );
 $orders->bind_param('i', $userId);
@@ -100,6 +115,7 @@ foreach ($items->get_result() as $item) {
                                     <?= bakery_h($order['address_line']) ?>, <?= bakery_h($order['city']) ?> <?= bakery_h($order['pincode']) ?>
                                 </p>
                                 <p class="product-price">Total ₹<?= number_format((float) $order['total'], 2) ?></p>
+                                <p><?= bakery_h($order['payment_method']) ?> · <?= bakery_h($order['payment_status']) ?></p>
                                 <?php if ($order['status'] === 'Pending'): ?>
                                     <form method="post">
                                         <input type="hidden" name="csrf" value="<?= bakery_h(bakery_csrf()) ?>">

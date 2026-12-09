@@ -74,6 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $oldImagePath = '';
         $isAvailable = isset($_POST['is_available']) ? 1 : 0;
         $needsPhoto = isset($_POST['needs_photo']) ? 1 : 0;
+        $stock = filter_var($_POST['stock'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 9999]]);
         $categoryOptions = ['Cakes', 'Cupcakes', 'Pastries', 'Custom'];
         $category = is_string($_POST['category'] ?? null) ? $_POST['category'] : 'Cakes';
         $image = $_FILES['image'] ?? null;
@@ -91,6 +92,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = 'Enter a valid price between 0 and 99,999,999.99.';
         } elseif (!in_array($category, $categoryOptions, true)) {
             $message = 'Choose a product category.';
+        } elseif ($stock === false) {
+            $message = 'Enter a stock quantity from 0 to 9999.';
         } elseif ($action === 'add' && !$hasImage) {
             $message = 'Choose a product image smaller than 5 MB.';
         } elseif ($hasImage && (($image['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || ($image['size'] ?? 0) > 5 * 1024 * 1024)) {
@@ -139,23 +142,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $price = number_format((float) $priceInput, 2, '.', '');
                     if ($action === 'add') {
                         $statement = $con->prepare(
-                            'INSERT INTO products (name, description, category, price, image_path, needs_photo) VALUES (?, ?, ?, ?, ?, ?)'
+                            'INSERT INTO products (name, description, category, price, stock, image_path, needs_photo) VALUES (?, ?, ?, ?, ?, ?, ?)'
                         );
-                        $statement->bind_param('sssssi', $name, $description, $category, $price, $newImagePath, $needsPhoto);
+                        $statement->bind_param('ssssisi', $name, $description, $category, $price, $stock, $newImagePath, $needsPhoto);
                         $statement->execute();
                         $redirect = 'products.php?created=1';
                     } elseif ($hasImage) {
                         $statement = $con->prepare(
-                            'UPDATE products SET name = ?, description = ?, category = ?, price = ?, image_path = ?, needs_photo = ?, is_available = ? WHERE id = ?'
+                            'UPDATE products SET name = ?, description = ?, category = ?, price = ?, stock = ?, image_path = ?, needs_photo = ?, is_available = ? WHERE id = ?'
                         );
-                        $statement->bind_param('sssssiii', $name, $description, $category, $price, $newImagePath, $needsPhoto, $isAvailable, $id);
+                        $statement->bind_param('ssssisiii', $name, $description, $category, $price, $stock, $newImagePath, $needsPhoto, $isAvailable, $id);
                         $statement->execute();
                         $redirect = 'products.php?saved=1';
                     } else {
                         $statement = $con->prepare(
-                            'UPDATE products SET name = ?, description = ?, category = ?, price = ?, needs_photo = ?, is_available = ? WHERE id = ?'
+                            'UPDATE products SET name = ?, description = ?, category = ?, price = ?, stock = ?, needs_photo = ?, is_available = ? WHERE id = ?'
                         );
-                        $statement->bind_param('ssssiii', $name, $description, $category, $price, $needsPhoto, $isAvailable, $id);
+                        $statement->bind_param('ssssiiii', $name, $description, $category, $price, $stock, $needsPhoto, $isAvailable, $id);
                         $statement->execute();
                         $redirect = 'products.php?saved=1';
                     }
@@ -190,7 +193,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 if ($editId) {
     $statement = $con->prepare(
-        'SELECT id, name, description, category, price, image_path, needs_photo, is_available FROM products WHERE id = ? LIMIT 1'
+        'SELECT id, name, description, category, price, stock, image_path, needs_photo, is_available FROM products WHERE id = ? LIMIT 1'
     );
     $statement->bind_param('i', $editId);
     $statement->execute();
@@ -198,7 +201,7 @@ if ($editId) {
 }
 
 $products = $con->query(
-    'SELECT id, name, description, category, price, image_path, needs_photo, is_available, created_at FROM products ORDER BY id DESC'
+    'SELECT id, name, description, category, price, stock, image_path, needs_photo, is_available, created_at FROM products ORDER BY id DESC'
 );
 $activePage = 'products';
 $adminPageTitle = 'Products';
@@ -208,6 +211,7 @@ $h = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')
 $formName = $_POST['name'] ?? ($editingProduct['name'] ?? '');
 $formDescription = $_POST['description'] ?? ($editingProduct['description'] ?? '');
 $formPrice = $_POST['price'] ?? ($editingProduct['price'] ?? '');
+$formStock = $_POST['stock'] ?? ($editingProduct['stock'] ?? 25);
 $formCategory = $_POST['category'] ?? ($editingProduct['category'] ?? 'Cakes');
 $formNeedsPhoto = $_SERVER['REQUEST_METHOD'] === 'POST'
     ? (isset($_POST['needs_photo']) ? 1 : 0)
@@ -240,6 +244,10 @@ $categoryOptions = ['Cakes', 'Cupcakes', 'Pastries', 'Custom'];
                 <div class="admin-field">
                     <label for="product-price">Price (₹)</label>
                     <input id="product-price" name="price" type="number" min="0" max="99999999.99" step="0.01" required value="<?= $h($formPrice) ?>">
+                </div>
+                <div class="admin-field">
+                    <label for="product-stock">Stock</label>
+                    <input id="product-stock" name="stock" type="number" min="0" max="9999" step="1" required value="<?= $h($formStock) ?>">
                 </div>
             </div>
             <div class="admin-field">
@@ -293,6 +301,10 @@ $categoryOptions = ['Cakes', 'Cupcakes', 'Pastries', 'Custom'];
                     <label for="product-price">Price (₹)</label>
                     <input id="product-price" name="price" type="number" min="0" max="99999999.99" step="0.01" required value="<?= $h($formPrice) ?>">
                 </div>
+                <div class="admin-field">
+                    <label for="add-product-stock">Stock</label>
+                    <input id="add-product-stock" name="stock" type="number" min="0" max="9999" step="1" required value="<?= $h($formStock) ?>">
+                </div>
             </div>
             <div class="admin-field">
                 <label for="add-product-category">Category</label>
@@ -330,7 +342,7 @@ $categoryOptions = ['Cakes', 'Cupcakes', 'Pastries', 'Custom'];
     <div class="table-wrap">
         <table>
             <thead>
-                <tr><th>Product</th><th>Category</th><th>Price</th><th>Availability</th><th>Added</th><th>Actions</th></tr>
+                <tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Availability</th><th>Added</th><th>Actions</th></tr>
             </thead>
             <tbody>
                 <?php if ($products->num_rows): ?>
@@ -344,6 +356,7 @@ $categoryOptions = ['Cakes', 'Cupcakes', 'Pastries', 'Custom'];
                             </td>
                             <td><?= $h($product['category']) ?><?= (int) $product['needs_photo'] === 1 ? ' · photo' : '' ?></td>
                             <td>₹<?= number_format((float) $product['price'], 2) ?></td>
+                            <td><?= (int) $product['stock'] ?></td>
                             <td><?= (int) $product['is_available'] === 1 ? 'Available' : 'Hidden' ?></td>
                             <td><?= $h($product['created_at']) ?></td>
                             <td>
@@ -360,7 +373,7 @@ $categoryOptions = ['Cakes', 'Cupcakes', 'Pastries', 'Custom'];
                         </tr>
                     <?php endwhile; ?>
                 <?php else: ?>
-                    <tr><td colspan="6" class="empty-state">No products have been added yet.</td></tr>
+                    <tr><td colspan="7" class="empty-state">No products have been added yet.</td></tr>
                 <?php endif; ?>
             </tbody>
         </table>

@@ -179,9 +179,9 @@ $h = static fn($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8')
     <div class="order-footer">
         <p>Showing <strong id="suggestion-visible-count"><?= $allCount ?></strong> suggestions</p>
         <div class="pagination" aria-label="Suggestion pages">
-            <button type="button" disabled aria-label="Previous page">‹</button>
-            <button type="button" class="active" aria-current="page">1</button>
-            <button type="button" disabled aria-label="Next page">›</button>
+            <button id="suggestion-prev" type="button" aria-label="Previous page">‹</button>
+            <button id="suggestion-page" type="button" class="active" aria-current="page">1</button>
+            <button id="suggestion-next" type="button" aria-label="Next page">›</button>
         </div>
     </div>
 </section>
@@ -224,25 +224,39 @@ const suggestionModal = document.querySelector('#suggestion-modal');
 const suggestionReply = document.querySelector('#suggestion-reply-text');
 const suggestionReplyCount = document.querySelector('#suggestion-reply-count');
 
-function filterSuggestions() {
+const suggestionPageSize = 6;
+let suggestionPage = 1;
+
+function matchedSuggestions() {
     const query = suggestionSearch.value.trim().toLowerCase();
     const filter = suggestionFilter.value;
-    let visible = 0;
-
-    suggestionRows.forEach(row => {
+    return suggestionRows.filter(row => {
         const matchesQuery = row.textContent.toLowerCase().includes(query);
         const matchesFilter = filter === 'all' || row.dataset.status === filter;
-        const show = matchesQuery && matchesFilter;
-        row.hidden = !show;
-        if (show) visible++;
+        return matchesQuery && matchesFilter;
     });
-
-    if (suggestionNoResults) suggestionNoResults.hidden = visible !== 0;
-    suggestionVisibleCount.textContent = visible;
 }
 
-suggestionSearch.addEventListener('input', filterSuggestions);
-suggestionFilter.addEventListener('change', filterSuggestions);
+function filterSuggestions() {
+    const matched = matchedSuggestions();
+    const pages = Math.max(1, Math.ceil(matched.length / suggestionPageSize));
+    if (suggestionPage > pages) suggestionPage = pages;
+    suggestionRows.forEach(row => { row.hidden = true; });
+    matched.forEach((row, index) => {
+        row.hidden = index < (suggestionPage - 1) * suggestionPageSize || index >= suggestionPage * suggestionPageSize;
+    });
+    if (suggestionNoResults) suggestionNoResults.hidden = matched.length !== 0;
+    suggestionVisibleCount.textContent = matched.length;
+    document.querySelector('#suggestion-page').textContent = suggestionPage + ' / ' + pages;
+    document.querySelector('#suggestion-prev').disabled = suggestionPage <= 1;
+    document.querySelector('#suggestion-next').disabled = suggestionPage >= pages;
+}
+
+suggestionSearch.addEventListener('input', () => { suggestionPage = 1; filterSuggestions(); });
+suggestionFilter.addEventListener('change', () => { suggestionPage = 1; filterSuggestions(); });
+document.querySelector('#suggestion-prev').addEventListener('click', () => { suggestionPage -= 1; filterSuggestions(); });
+document.querySelector('#suggestion-next').addEventListener('click', () => { suggestionPage += 1; filterSuggestions(); });
+filterSuggestions();
 suggestionReply.addEventListener('input', () => {
     suggestionReplyCount.textContent = suggestionReply.value.length;
 });

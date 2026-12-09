@@ -1,11 +1,21 @@
-<!-- Newsletter -->
+<?php
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+if (!function_exists('bakery_csrf')) {
+    require_once __DIR__ . '/app.php';
+}
+$legacyReturn = basename($_SERVER['SCRIPT_NAME'] ?? 'index.php');
+?>
 <section class="newsletter">
     <div class="container">
         <h4>Join our Newsletter to get the latest offers &amp; discounts</h4>
-        <div class="newsletter-form">
-            <input type="email" placeholder="Enter your email address">
-            <button type="button">Subscribe Now</button>
-        </div>
+        <form class="newsletter-form" method="post" action="newsletter.php">
+            <input type="hidden" name="csrf" value="<?= bakery_h(bakery_csrf()) ?>">
+            <input type="hidden" name="return" value="<?= bakery_h($legacyReturn) ?>">
+            <input type="email" name="email" maxlength="190" required placeholder="Enter your email address">
+            <button type="submit">Subscribe Now</button>
+        </form>
     </div>
 </section>
 
@@ -17,9 +27,9 @@
                 <img src="assets/images/footer-logo.png" alt="Cake Bakery">
                 <p>We provide a trustworthy platform to choose the best cake for every occasion — birthdays, anniversaries, and many more moments worth celebrating.</p>
                 <div class="footer-social">
-                    <a href="#" title="Facebook">f</a>
-                    <a href="#" title="Twitter">t</a>
-                    <a href="#" title="Instagram">in</a>
+                    <a href="https://www.facebook.com/" target="_blank" rel="noopener noreferrer" title="Facebook">f</a>
+                    <a href="https://x.com/" target="_blank" rel="noopener noreferrer" title="X">t</a>
+                    <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer" title="Instagram">in</a>
                 </div>
             </div>
             <div class="footer-col">

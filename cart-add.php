@@ -19,7 +19,7 @@ if (!$productId || !$quantity) {
 }
 
 $statement = $con->prepare(
-    'SELECT id, name, needs_photo FROM products WHERE id = ? AND is_available = 1 LIMIT 1'
+    'SELECT id, name, needs_photo, stock FROM products WHERE id = ? AND is_available = 1 LIMIT 1'
 );
 $statement->bind_param('i', $productId);
 $statement->execute();
@@ -42,14 +42,24 @@ if ((int) $product['needs_photo'] === 1) {
 }
 
 $key = bakery_cart_key();
+$existing = $con->prepare('SELECT quantity FROM cart_items WHERE cart_key = ? AND product_id = ? LIMIT 1');
+$existing->bind_param('si', $key, $productId);
+$existing->execute();
+$already = (int) ($existing->get_result()->fetch_assoc()['quantity'] ?? 0);
+if ($already + $quantity > (int) $product['stock']) {
+    bakery_flash('Only ' . (int) $product['stock'] . ' left for ' . $product['name'] . '.', 'error');
+    header('Location: ' . $return);
+    exit;
+}
+$imageValue = $customImage ?? '';
 $save = $con->prepare(
     'INSERT INTO cart_items (cart_key, product_id, quantity, custom_image)
-     VALUES (?, ?, ?, ?)
+     VALUES (?, ?, ?, NULLIF(?, \'\'))
      ON DUPLICATE KEY UPDATE
         quantity = LEAST(20, quantity + VALUES(quantity)),
-        custom_image = COALESCE(VALUES(custom_image), custom_image)'
+        custom_image = COALESCE(NULLIF(VALUES(custom_image), \'\'), custom_image)'
 );
-$save->bind_param('siis', $key, $productId, $quantity, $customImage);
+$save->bind_param('siis', $key, $productId, $quantity, $imageValue);
 $save->execute();
 
 bakery_flash($product['name'] . ' was added to your cart.');

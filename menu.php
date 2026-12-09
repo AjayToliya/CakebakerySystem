@@ -17,7 +17,7 @@ $orderBy = match ($sort) {
 };
 $sort = array_key_exists($sort, ['price_asc' => 1, 'price_desc' => 1, 'name' => 1]) ? $sort : 'newest';
 
-$sql = 'SELECT p.id, p.name, p.description, p.price, p.image_path, p.category, p.needs_photo,
+$sql = 'SELECT p.id, p.name, p.description, p.price, p.stock, p.image_path, p.category, p.needs_photo,
             ROUND(AVG(r.rating), 1) AS avg_rating, COUNT(r.id) AS review_count
         FROM products p
         LEFT JOIN reviews r ON r.product_id = p.id AND r.status = \'Published\'
@@ -36,7 +36,7 @@ if ($category !== 'all') {
     $types .= 's';
     $params[] = $category;
 }
-$sql .= ' GROUP BY p.id, p.name, p.description, p.price, p.image_path, p.category, p.needs_photo ORDER BY ' . $orderBy;
+$sql .= ' GROUP BY p.id, p.name, p.description, p.price, p.stock, p.image_path, p.category, p.needs_photo ORDER BY ' . $orderBy;
 
 $statement = $con->prepare($sql);
 if ($types !== '') {
@@ -114,8 +114,11 @@ $products = $statement->get_result();
                                         <p class="product-rating"><?= bakery_h($product['avg_rating']) ?> / 5 · <?= (int) $product['review_count'] ?> review<?= (int) $product['review_count'] === 1 ? '' : 's' ?></p>
                                     <?php endif; ?>
                                     <p class="product-price">₹<?= number_format((float) $product['price'], 2) ?></p>
+                                    <p class="product-rating"><?= (int) $product['stock'] > 0 ? (int) $product['stock'] . ' in stock' : 'Out of stock' ?></p>
                                     <div class="product-actions">
-                                        <?php if ((int) $product['needs_photo'] === 1): ?>
+                                        <?php if ((int) $product['stock'] < 1): ?>
+                                            <span class="button outline">Unavailable</span>
+                                        <?php elseif ((int) $product['needs_photo'] === 1): ?>
                                             <a class="button add-to-cart" href="product.php?id=<?= (int) $product['id'] ?>">Add photo and cart</a>
                                         <?php else: ?>
                                             <form method="post" action="cart-add.php">

@@ -35,6 +35,15 @@ function bakery_ensure_schema(mysqli $con): void
     if (!bakery_has_column($con, 'users', 'pincode')) {
         $con->query('ALTER TABLE users ADD COLUMN pincode VARCHAR(12) DEFAULT NULL AFTER city');
     }
+    if (!bakery_has_column($con, 'products', 'stock')) {
+        $con->query('ALTER TABLE products ADD COLUMN stock INT UNSIGNED NOT NULL DEFAULT 25 AFTER price');
+    }
+    if (!bakery_has_column($con, 'orders', 'payment_method')) {
+        $con->query("ALTER TABLE orders ADD COLUMN payment_method VARCHAR(30) NOT NULL DEFAULT 'Cash on Delivery' AFTER total");
+    }
+    if (!bakery_has_column($con, 'orders', 'payment_status')) {
+        $con->query("ALTER TABLE orders ADD COLUMN payment_status VARCHAR(20) NOT NULL DEFAULT 'Unpaid' AFTER payment_method");
+    }
 
     $con->query(
         "UPDATE products
@@ -119,6 +128,17 @@ function bakery_ensure_schema(mysqli $con): void
             subscribed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
             UNIQUE KEY unique_subscriber_email (email)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+
+    $con->query(
+        'CREATE TABLE IF NOT EXISTS mail_log (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            recipient VARCHAR(190) NOT NULL,
+            subject VARCHAR(190) NOT NULL,
+            body TEXT NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
 

@@ -9,7 +9,7 @@ if (!$productId) {
 }
 
 $statement = $con->prepare(
-    'SELECT id, name, description, price, image_path, category, needs_photo
+    'SELECT id, name, description, price, stock, image_path, category, needs_photo
      FROM products WHERE id = ? AND is_available = 1 LIMIT 1'
 );
 $statement->bind_param('i', $productId);
@@ -99,13 +99,18 @@ $publishedReviews = $reviews->get_result();
                     <p class="product-category"><?= bakery_h($product['category']) ?></p>
                     <p><?= bakery_h($product['description']) ?></p>
                     <p class="product-price">₹<?= number_format((float) $product['price'], 2) ?></p>
+                    <p class="product-rating"><?= (int) $product['stock'] > 0 ? (int) $product['stock'] . ' in stock' : 'Out of stock' ?></p>
+                    <?php if ((int) $product['stock'] < 1): ?>
+                        <p>This cake cannot be added until stock is available.</p>
+                        <a class="button outline" href="menu.php">Back to menu</a>
+                    <?php else: ?>
                     <form method="post" action="cart-add.php" enctype="multipart/form-data">
                         <input type="hidden" name="csrf" value="<?= bakery_h(bakery_csrf()) ?>">
                         <input type="hidden" name="product_id" value="<?= (int) $product['id'] ?>">
                         <input type="hidden" name="return" value="product.php?id=<?= (int) $product['id'] ?>">
                         <div class="field">
                             <label for="quantity">Quantity</label>
-                            <input id="quantity" name="quantity" type="number" min="1" max="20" value="1" required>
+                            <input id="quantity" name="quantity" type="number" min="1" max="<?= (int) min(20, (int) $product['stock']) ?>" value="1" required>
                         </div>
                         <?php if ((int) $product['needs_photo'] === 1): ?>
                             <div class="field">
@@ -118,6 +123,7 @@ $publishedReviews = $reviews->get_result();
                         <button class="button" type="submit">Add to cart</button>
                         <a class="button outline" href="menu.php">Back to menu</a>
                     </form>
+                    <?php endif; ?>
                 </div>
             </div>
         </section>

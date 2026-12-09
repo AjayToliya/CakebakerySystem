@@ -14,8 +14,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'update') {
         $productId = filter_var($_POST['product_id'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $quantity = filter_var($_POST['quantity'] ?? '', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 20]]);
+        $stockCheck = $con->prepare('SELECT stock, name FROM products WHERE id = ? LIMIT 1');
+        $stockCheck->bind_param('i', $productId);
+        $stockCheck->execute();
+        $stockRow = $productId ? $stockCheck->get_result()->fetch_assoc() : null;
         if (!$productId || !$quantity) {
             $cartMessage = 'Quantity must be from 1 to 20.';
+        } elseif (!$stockRow || $quantity > (int) $stockRow['stock']) {
+            $cartMessage = 'Only ' . (int) ($stockRow['stock'] ?? 0) . ' are in stock.';
         } else {
             $statement = $con->prepare('UPDATE cart_items SET quantity = ? WHERE cart_key = ? AND product_id = ?');
             $statement->bind_param('isi', $quantity, $key, $productId);
@@ -47,6 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pincode = trim($_POST['pincode'] ?? '');
         $date = $_POST['delivery_date'] ?? '';
         $slot = $_POST['delivery_slot'] ?? '';
+        $paymentMethod = $_POST['payment_method'] ?? '';
+        $paymentMethods = ['Cash on Delivery', 'Online/UPI'];
         $tomorrow = date('Y-m-d', strtotime('+1 day'));
         $missingPhoto = false;
         foreach ($lines as $line) {
@@ -55,6 +63,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             if ((int) $line['is_available'] !== 1) {
                 $cartMessage = 'A cake in your cart is no longer available.';
+            }
+            if ((int) $line['quantity'] > (int) $line['stock']) {
+                $cartMessage = $line['name'] . ' only has ' . (int) $line['stock'] . ' left.';
             }
         }
         if (!$lines) {
@@ -73,6 +84,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $cartMessage = 'Choose a delivery date from tomorrow onward.';
         } elseif (!in_array($slot, $slots, true)) {
             $cartMessage = 'Choose a delivery time.';
+        } elseif (!in_array($paymentMethod, $paymentMethods, true)) {
+            $cartMessage = 'Choose Cash on Delivery or Online/UPI.';
         } else {
             $userId = (int) $_SESSION['user_id'];
             $account = $con->prepare('SELECT email FROM users WHERE id = ? LIMIT 1');
@@ -85,15 +98,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $totalText = number_format($total, 2, '.', '');
             $orderCode = 'SC-' . date('ymd') . '-' . random_int(1000, 9999);
+            $paymentStatus = $paymentMethod === 'Online/UPI' ? 'Paid' : 'Unpaid';
 
             $con->begin_transaction();
             try {
                 $order = $con->prepare(
-                    'INSERT INTO orders (user_id, order_code, customer_name, email, mobile, address_line, city, pincode, delivery_date, delivery_slot, total)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                    'INSERT INTO orders (user_id, order_code, customer_name, email, mobile, address_line, city, pincode, delivery_date, delivery_slot, total, payment_method, payment_status)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                 );
                 $order->bind_param(
-                    'issssssssss',
+                    'issssssssssss',
                     $userId,
                     $orderCode,
                     $name,
@@ -104,20 +118,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $pincode,
                     $date,
                     $slot,
-                    $totalText
+                    $totalText,
+                    $paymentMethod,
+                    $paymentStatus
                 );
                 $order->execute();
                 $orderId = (int) $con->insert_id;
                 $item = $con->prepare(
                     'INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity, custom_image)
-                     VALUES (?, ?, ?, ?, ?, ?)'
+                     VALUES (?, ?, ?, ?, ?, NULLIF(?, \'\'))'
                 );
+                $take = $con->prepare('UPDATE products SET stock = stock - ? WHERE id = ? AND stock >= ?');
                 foreach ($lines as $line) {
                     $lineProductId = (int) $line['product_id'];
                     $lineName = $line['name'];
                     $linePrice = number_format((float) $line['price'], 2, '.', '');
                     $lineQty = (int) $line['quantity'];
-                    $lineImage = $line['custom_image'];
+                    $lineImage = $line['custom_image'] ?? '';
+                    $take->bind_param('iii', $lineQty, $lineProductId, $lineQty);
+                    $take->execute();
+                    if ($take->affected_rows !== 1) {
+                        throw new RuntimeException('stock');
+                    }
                     $item->bind_param('iissis', $orderId, $lineProductId, $lineName, $linePrice, $lineQty, $lineImage);
                     $item->execute();
                 }
@@ -135,7 +157,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             } catch (Throwable $exception) {
                 $con->rollback();
-                $cartMessage = 'The order could not be saved. Please try again.';
+                $cartMessage = $exception->getMessage() === 'stock'
+                    ? 'A cake in your cart is out of stock. Update the quantity and try again.'
+                    : 'The order could not be saved. Please try again.';
             }
         }
     }
@@ -191,7 +215,7 @@ $tomorrow = date('Y-m-d', strtotime('+1 day'));
                                     <img src="<?= bakery_h($line['custom_image'] ?: $line['image_path']) ?>" alt="">
                                     <div>
                                         <h2><?= bakery_h($line['name']) ?></h2>
-                                        <p>₹<?= number_format((float) $line['price'], 2) ?> each</p>
+                                        <p>₹<?= number_format((float) $line['price'], 2) ?> each · <?= (int) $line['stock'] ?> in stock</p>
                                         <?php if (!empty($line['custom_image'])): ?>
                                             <p>Your photo is attached.</p>
                                         <?php endif; ?>
@@ -261,6 +285,17 @@ $tomorrow = date('Y-m-d', strtotime('+1 day'));
                                             <?php endforeach; ?>
                                         </select>
                                     </div>
+                                    <fieldset class="field">
+                                        <legend>Payment</legend>
+                                        <label class="check-line">
+                                            <input type="radio" name="payment_method" value="Cash on Delivery" <?= ($_POST['payment_method'] ?? 'Cash on Delivery') === 'Cash on Delivery' ? 'checked' : '' ?>>
+                                            Cash on Delivery
+                                        </label>
+                                        <label class="check-line">
+                                            <input type="radio" name="payment_method" value="Online/UPI" <?= ($_POST['payment_method'] ?? '') === 'Online/UPI' ? 'checked' : '' ?>>
+                                            Online / UPI (simulated, marked paid)
+                                        </label>
+                                    </fieldset>
                                     <label class="check-line">
                                         <input type="checkbox" name="save_address" value="1" checked>
                                         Save this address on my profile

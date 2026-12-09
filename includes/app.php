@@ -43,14 +43,30 @@ function bakery_flash(string $message, string $type = 'success'): void
 
 function bakery_send_mail(string $to, string $subject, string $body): bool
 {
+    global $con;
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
         return false;
     }
 
     $headers = "From: Sweet Cake <" . BAKERY_EMAIL . ">\r\n";
     $headers .= "Content-Type: text/plain; charset=UTF-8\r\n";
+    $sent = @mail($to, $subject, $body, $headers);
+    if ($sent) {
+        return true;
+    }
 
-    return @mail($to, $subject, $body, $headers);
+    if ($con instanceof mysqli) {
+        $log = $con->prepare('INSERT INTO mail_log (recipient, subject, body) VALUES (?, ?, ?)');
+        if ($log) {
+            $log->bind_param('sss', $to, $subject, $body);
+            $log->execute();
+        }
+    }
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        $_SESSION['mail_preview'] = 'Email could not be sent from this server. A copy was saved. To: ' . $to . '. Subject: ' . $subject;
+    }
+
+    return false;
 }
 
 function bakery_status_class(string $status): string

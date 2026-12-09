@@ -7,9 +7,10 @@ if (!empty($_SESSION['user_id'])) { header('Location: ' . $return); exit; }
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $account = trim($_POST['account'] ?? '');
+    $email = strtolower(trim($account));
     $password = $_POST['password'] ?? '';
     $stmt = $con->prepare('SELECT id, first_name, password_hash FROM users WHERE email = ? OR mobile = ? LIMIT 1');
-    $stmt->bind_param('ss', $account, $account);
+    $stmt->bind_param('ss', $email, $account);
     $stmt->execute();
     $user = $stmt->get_result()->fetch_assoc();
     if ($user && password_verify($password, $user['password_hash'])) {
